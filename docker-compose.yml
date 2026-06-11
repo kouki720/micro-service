@@ -1,0 +1,138 @@
+version: '3.8'
+
+services:
+
+  # ================= EUREKA =================
+  eureka-server:
+    build: ./eureka-server
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-network
+
+  # ================= AUTH DB =================
+  mysql-auth:
+    image: mysql:8.0
+    container_name: mysql-auth
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: auth_db
+    volumes:
+      - ./databases/auth-db/auth_db.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - microservices-network
+
+  # ================= AUTH SERVICE =================
+  auth-service:
+    build: ./microserviceauth
+    container_name: auth-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mysql-auth
+      - eureka-server
+    networks:
+      - microservices-network
+
+  # ================= RECLAMATION DB =================
+  mysql-reclamation:
+    image: mysql:8.0
+    container_name: mysql-reclamation
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: reclamation_db
+    volumes:
+      - ./databases/reclamation-db/reclamation_db.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - microservices-network
+
+  # ================= RECLAMATION SERVICE =================
+  reclamation-service:
+    build: ./reclamation-service
+    container_name: reclamation-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - mysql-reclamation
+      - eureka-server
+    networks:
+      - microservices-network
+
+  # ================= PRODUCTS DB =================
+  mysql-products:
+    image: mysql:8.0
+    container_name: mysql-products
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: products_db
+    volumes:
+      - ./databases/products-db/products-db.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - microservices-network
+
+  # ================= PRODUCTS SERVICE (EXPRESS) =================
+  microservice-products:
+    build: ./microservice-products
+    container_name: microservice-products
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mysql-products
+      - eureka-server
+    networks:
+      - microservices-network
+
+  # ================= FACTURE DB =================
+  mysql-facture:
+    image: mysql:8.0
+    container_name: mysql-facture
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: microservice_facture
+    volumes:
+      - ./databases/microservice_facture/microservice_facture.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - microservices-network
+
+  # ================= FACTURE SERVICE (LARAVEL) =================
+  microservice-facture:
+    build: ./microservice-facture
+    container_name: facture-service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mysql-facture
+      - eureka-server
+    networks:
+      - microservices-network
+
+  # ================= API GATEWAY =================
+  api-gateway:
+    build: ./APIGateway
+    container_name: api-gateway
+    ports:
+      - "8085:8085"
+    depends_on:
+      - eureka-server
+      - auth-service
+      - reclamation-service
+      - microservice-products
+      - microservice-facture
+    networks:
+      - microservices-network
+
+  # ================= FRONTEND VUE =================
+  vue-frontend:
+    build: ./vue
+    container_name: frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - microservices-network
+
+networks:
+  microservices-network:
+    driver: bridge
